@@ -40,6 +40,7 @@
  */
 import { lstat, readdir, realpath, stat } from 'node:fs/promises';
 import { join, posix, basename } from 'node:path';
+import { messageOf } from '@chrischall/mcp-utils';
 import { isInside, relativePathProblem } from './paths.js';
 import { readCapped } from './read-capped.js';
 import {
@@ -317,7 +318,7 @@ async function readSkill(
     problems.push({
       path: dir,
       reason: 'unreadable-skill-md',
-      detail: err instanceof Error ? err.message : String(err),
+      detail: messageOf(err),
     });
     return null;
   }
@@ -329,7 +330,7 @@ async function readSkill(
     problems.push({
       path: dir,
       reason: err instanceof FrontmatterError ? 'malformed-frontmatter' : 'unreadable-skill-md',
-      detail: err instanceof Error ? err.message : String(err),
+      detail: messageOf(err),
     });
     return null;
   }
@@ -523,7 +524,7 @@ export async function discoverSkills(roots: string[]): Promise<Catalog> {
       problems.push({
         path: root,
         reason: 'root-unreadable',
-        detail: err instanceof Error ? err.message : String(err),
+        detail: messageOf(err),
       });
       continue;
     }

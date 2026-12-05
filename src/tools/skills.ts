@@ -11,6 +11,7 @@ import {
   McpToolError,
   confirmTokenParam,
   confirmationFromEnv,
+  messageOf,
   minifiedResult,
   requireConfirmationWithFallback,
   toolAnnotations,
@@ -295,7 +296,7 @@ export function registerSkillTools(server: McpServer, deps: SkillMcpDeps): void 
             const target = await resolveInsideSkill(skill.dir, path);
             return { path, target, served: await servedBytes(target) };
           } catch (err) {
-            return { path, error: err instanceof Error ? err.message : String(err) };
+            return { path, error: messageOf(err) };
           }
         }),
       );
@@ -338,7 +339,7 @@ export function registerSkillTools(server: McpServer, deps: SkillMcpDeps): void 
               content: text ? bytes.toString('utf8') : bytes.toString('base64'),
             };
           } catch (err) {
-            return { path: entry.path, error: err instanceof Error ? err.message : String(err) };
+            return { path: entry.path, error: messageOf(err) };
           }
         }),
       );

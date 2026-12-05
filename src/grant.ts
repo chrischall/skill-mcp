@@ -30,6 +30,7 @@
  * runs is not a hole even in the hands of the owner who could already edit the
  * registration.
  */
+import { isRecord, messageOf } from '@chrischall/mcp-utils';
 import { basename } from 'node:path';
 import type { Catalog, DiscoveryProblem } from './discovery.js';
 import type { RunDeclaration } from './frontmatter.js';
@@ -55,10 +56,6 @@ export interface Grant {
   entries: GrantEntry[];
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 /**
  * Parse `MCP_SKILL_RUN`. `undefined` when unset or blank; throws
  * {@link GrantError} when it is set to something unreadable — a malformed grant
@@ -73,7 +70,7 @@ export function parseGrant(raw: string | undefined): Grant | undefined {
     parsed = JSON.parse(raw);
   } catch (err) {
     throw new GrantError(
-      `MCP_SKILL_RUN is not valid JSON: ${err instanceof Error ? err.message : String(err)}`,
+      `MCP_SKILL_RUN is not valid JSON: ${messageOf(err)}`,
     );
   }
   if (!Array.isArray(parsed)) {

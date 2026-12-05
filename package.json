@@ -29,22 +29,22 @@
   "files": [
     "dist",
     ".claude-plugin",
-    "skills/",
+    "skills",
     ".mcp.json",
     "server.json",
     "mint.yaml"
   ],
   "scripts": {
     "build": "tsc && npm run bundle",
-    "bundle": "esbuild src/index.ts --bundle --platform=node --format=esm --banner:js=\"import{createRequire as __nodeCreateRequire}from'node:module';const require=__nodeCreateRequire(import.meta.url);\" --outfile=dist/bundle.js",
+    "bundle": "mcp-utils-bundle --no-zod-alias",
     "dev": "node dist/index.js",
-    "typecheck": "tsc -p tsconfig.tests.json",
+    "typecheck": "tsc -p tsconfig.test.json",
     "test": "npm run typecheck && vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
-    "@chrischall/mcp-utils": "^3.4.0",
+    "@chrischall/mcp-utils": "^3.13.0",
     "@modelcontextprotocol/server": "^2.4.0",
     "yaml": "^2.9.0",
     "zod": "^4.6.5"

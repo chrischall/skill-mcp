@@ -17,6 +17,7 @@
  * once taken effect is the failure that rule exists for.
  */
 import { isAlias, parseDocument, visit } from 'yaml';
+import { asString, isRecord, messageOf } from '@chrischall/mcp-utils';
 import { checkRelativePath } from './paths.js';
 
 /** Frontmatter that could not be read. Reported per skill; never fatal to a listing. */
@@ -186,14 +187,11 @@ export function parseSkillMd(text: string): ParsedSkillMd {
   return { frontmatter: parsed as Record<string, unknown>, body };
 }
 
-/** `undefined` unless the value really is a string (§7.1: `1.10` is a float). */
-function str(value: unknown): string | undefined {
-  return typeof value === 'string' ? value : undefined;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
+/**
+ * `undefined` unless the value really is a string (§7.1: `1.10` is a float).
+ * An empty string is still a string here, so `allowEmpty`.
+ */
+const str = (value: unknown): string | undefined => asString(value, { allowEmpty: true });
 
 const TOP_LEVEL_KNOWN = new Set([
   'name',
@@ -289,7 +287,7 @@ function readRun(value: unknown, problems: string[]): RunDeclaration[] {
     try {
       checkRelativePath(script);
     } catch (err) {
-      problems.push(`${at}: ${err instanceof Error ? err.message : String(err)} (ignored)`);
+      problems.push(`${at}: ${messageOf(err)} (ignored)`);
       return;
     }
     if (seen.has(script)) {
@@ -324,16 +322,16 @@ function readRun(value: unknown, problems: string[]): RunDeclaration[] {
         problems.push(`${at} has a non-list "env" (ignored)`);
       } else {
         for (const name of entry.env) {
-          const asString = str(name);
-          if (asString === undefined || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(asString)) {
+          const envName = str(name);
+          if (envName === undefined || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(envName)) {
             problems.push(`${at} asks for an env name that is not an identifier (ignored)`);
             continue;
           }
-          if (RESERVED_SCRIPT_ENV.has(asString)) {
-            problems.push(`${at} asks for "${asString}", which the host sets — refused`);
+          if (RESERVED_SCRIPT_ENV.has(envName)) {
+            problems.push(`${at} asks for "${envName}", which the host sets — refused`);
             continue;
           }
-          if (!env.includes(asString)) env.push(asString);
+          if (!env.includes(envName)) env.push(envName);
         }
       }
     }
