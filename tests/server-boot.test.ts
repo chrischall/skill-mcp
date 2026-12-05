@@ -1,156 +1,86 @@
 /**
- * Boot the REAL built artifacts and drive the handshake.
+ * Boot the REAL built artifacts.
  *
- * Two runtimes, because they fail differently and unit tests see neither:
+ * The handshake half is the fleet's shared suite: the npm bin `dist/index.js`
+ * boots WITH `node_modules`, and `dist/bundle.js` — copied alone into a temp
+ * directory — boots WITHOUT them, the `.mcpb` runtime where an eager import of
+ * an esbuild-`--external` dependency throws `ERR_MODULE_NOT_FOUND` before
+ * `initialize`. The tool count is a floor, never exact: PR CI runs the branch
+ * merged with `main`.
  *
- *  - `dist/bundle.js` in a temp directory with NO `node_modules` — the `.mcpb`
- *    runtime. An eager top-level import of an esbuild-`--external` dependency
- *    throws `ERR_MODULE_NOT_FOUND` the moment a host spawns it, before
- *    `initialize`, and the host logs "Server transport closed unexpectedly"
- *    rather than anything useful.
- *  - the `bin` entry `dist/index.js` WITH `node_modules` — the npm/`npx`
- *    runtime, where a wrong `rootDir` puts the entry at `dist/src/index.js` and
- *    nothing can find it.
- *
- * The tool count is asserted as `>= 4`, never exactly: PR CI runs the branch
- * merged with `main`, so a hardcoded count breaks the instant another PR adds a
- * tool.
+ * What stays here is this server's own contract, which needs a real
+ * `tools/call` against the built files: the default `SKILLS_DIR` resolves
+ * against the BUILT file's location (`dist/../skills`), so only the artifacts
+ * prove the bundled example skill is what a bare run serves.
  */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
-import { mkdtemp, cp, rm, writeFile, mkdir } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
+import { mkdtemp, cp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { Client } from '@modelcontextprotocol/client';
+import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
+import { defineServerBootSuite, ensureBuilt, parseToolResult } from '@chrischall/mcp-utils/test';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const BUNDLE = join(ROOT, 'dist', 'bundle.js');
-const BIN = join(ROOT, 'dist', 'index.js');
+
+defineServerBootSuite({
+  root: ROOT,
+  minTools: 4,
+  mustInclude: ['skill_list', 'skill_load', 'skill_file', 'skill_run'],
+});
+
+interface SkillListBody {
+  rootsFrom: string;
+  skills: { name: string; executable: boolean; scripts: { script: string }[] }[];
+}
+
+/** Spawn `entry`, call `skill_list` over a real stdio client, and close. */
+async function callSkillList(entry: string, cwd: string, env: Record<string, string>): Promise<SkillListBody> {
+  const transport = new StdioClientTransport({
+    command: process.execPath,
+    args: [entry],
+    cwd,
+    env: { ...(process.env as Record<string, string>), ...env },
+    stderr: 'ignore',
+  });
+  const client = new Client({ name: 'boot-test', version: '0' });
+  await client.connect(transport);
+  try {
+    const result = await client.callTool({ name: 'skill_list', arguments: {} });
+    return parseToolResult<SkillListBody>(result as Parameters<typeof parseToolResult>[0]);
+  } finally {
+    await client.close();
+  }
+}
 
 let sandbox = '';
 
-/** One JSON-RPC exchange over a freshly spawned server, closed afterwards. */
-async function handshake(entry: string, cwd: string, env: NodeJS.ProcessEnv) {
-  const child: ChildProcessWithoutNullStreams = spawn(process.execPath, [entry], {
-    cwd,
-    env: { ...process.env, ...env },
-    stdio: ['pipe', 'pipe', 'pipe'],
-  });
-
-  let stdout = '';
-  let stderr = '';
-  child.stdout.setEncoding('utf8');
-  child.stderr.setEncoding('utf8');
-  child.stdout.on('data', (chunk: string) => {
-    stdout += chunk;
-  });
-  child.stderr.on('data', (chunk: string) => {
-    stderr += chunk;
-  });
-
-  const send = (message: unknown): void => {
-    child.stdin.write(`${JSON.stringify(message)}\n`);
-  };
-
-  send({
-    jsonrpc: '2.0',
-    id: 1,
-    method: 'initialize',
-    params: {
-      protocolVersion: '2025-06-18',
-      capabilities: {},
-      clientInfo: { name: 'boot-test', version: '0' },
-    },
-  });
-  send({ jsonrpc: '2.0', method: 'notifications/initialized' });
-  send({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} });
-  send({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'skill_list', arguments: {} } });
-
-  const deadline = Date.now() + 20_000;
-  const responses: Record<number, { result?: Record<string, unknown>; error?: unknown }> = {};
-  while (Date.now() < deadline) {
-    for (const line of stdout.split('\n')) {
-      if (line.trim() === '') continue;
-      try {
-        const message = JSON.parse(line) as { id?: number; result?: Record<string, unknown> };
-        if (typeof message.id === 'number') responses[message.id] = message;
-      } catch {
-        /* a partial line; the next poll sees the rest */
-      }
-    }
-    if (responses[1] && responses[2] && responses[3]) break;
-    if (child.exitCode !== null) break;
-    await new Promise((resolve) => setTimeout(resolve, 50));
-  }
-
-  child.kill('SIGTERM');
-  return { responses, stderr, exitCode: child.exitCode };
-}
-
 beforeAll(async () => {
-  if (!existsSync(BUNDLE) || !existsSync(BIN)) {
-    throw new Error('run `npm run build` before this test — it drives the built artifacts');
-  }
+  ensureBuilt(ROOT);
   sandbox = await mkdtemp(join(tmpdir(), 'skill-boot-'));
-  // The .mcpb runtime: the bundle, a package.json declaring ESM, the skills
-  // directory beside it — and NO node_modules.
-  await cp(BUNDLE, join(sandbox, 'bundle.js'));
+  // The .mcpb layout: the bundle under dist/, a package.json declaring ESM,
+  // the skills directory beside dist/ — and NO node_modules.
+  await cp(join(ROOT, 'dist', 'bundle.js'), join(sandbox, 'dist', 'bundle.js'), { recursive: true });
   await writeFile(join(sandbox, 'package.json'), JSON.stringify({ type: 'module' }));
-  await mkdir(join(sandbox, 'skills'), { recursive: true });
   await cp(join(ROOT, 'skills'), join(sandbox, 'skills'), { recursive: true });
-}, 60_000);
+}, 120_000);
 
 afterAll(async () => {
   if (sandbox) await rm(sandbox, { recursive: true, force: true });
 });
 
-describe('dist/bundle.js — the .mcpb runtime, no node_modules', () => {
-  it('answers initialize and tools/list', async () => {
-    const { responses, stderr } = await handshake(join(sandbox, 'bundle.js'), sandbox, {
-      SKILLS_DIR: join(sandbox, 'skills'),
-    });
-
-    expect(stderr).not.toContain('ERR_MODULE_NOT_FOUND');
-    expect(responses[1]?.result?.serverInfo).toMatchObject({ name: 'skill-mcp' });
-
-    const tools = (responses[2]?.result?.tools ?? []) as { name: string }[];
-    expect(tools.length).toBeGreaterThanOrEqual(4);
-    expect(tools.map((t) => t.name)).toEqual(
-      expect.arrayContaining(['skill_list', 'skill_load', 'skill_file', 'skill_run']),
-    );
-  }, 40_000);
-
-  it('serves the bundled example skill through a real tool call', async () => {
-    const { responses } = await handshake(join(sandbox, 'bundle.js'), sandbox, {
-      SKILLS_DIR: join(sandbox, 'skills'),
-    });
-    const content = (responses[3]?.result?.content ?? []) as { text?: string }[];
-    const body = JSON.parse(content[0]?.text ?? '{}') as {
-      skills: { name: string; executable: boolean; scripts: { script: string }[] }[];
-    };
+describe('the built artifacts serve the bundled example skill', () => {
+  it('dist/bundle.js (no node_modules) serves it through a real tool call, by default', async () => {
+    const body = await callSkillList(join(sandbox, 'dist', 'bundle.js'), sandbox, {});
+    expect(body.rootsFrom).toBe('default');
     const demo = body.skills.find((s) => s.name === 'skill-mcp-demo');
     expect(demo?.executable).toBe(true);
     expect(demo?.scripts.map((s) => s.script)).toEqual(['scripts/report.js']);
   }, 40_000);
-});
 
-describe('dist/index.js — the npm bin, with node_modules', () => {
-  it('answers initialize and tools/list from the package root', async () => {
-    const { responses, stderr } = await handshake(BIN, ROOT, {});
-    expect(stderr).not.toContain('ERR_MODULE_NOT_FOUND');
-    expect(responses[1]?.result?.serverInfo).toMatchObject({ name: 'skill-mcp' });
-    const tools = (responses[2]?.result?.tools ?? []) as { name: string }[];
-    expect(tools.length).toBeGreaterThanOrEqual(4);
-  }, 40_000);
-
-  it('defaults to the package\'s own skills/ directory when nothing points it elsewhere', async () => {
-    const { responses } = await handshake(BIN, ROOT, {});
-    const content = (responses[3]?.result?.content ?? []) as { text?: string }[];
-    const body = JSON.parse(content[0]?.text ?? '{}') as {
-      rootsFrom: string;
-      skills: { name: string }[];
-    };
+  it("dist/index.js defaults to the package's own skills/ directory", async () => {
+    const body = await callSkillList(join(ROOT, 'dist', 'index.js'), ROOT, {});
     expect(body.rootsFrom).toBe('default');
     expect(body.skills.map((s) => s.name)).toContain('skill-mcp-demo');
   }, 40_000);
