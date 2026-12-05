@@ -17,7 +17,7 @@ own terminal, or hosted on mcp-host as a registration.
 
 ```bash
 npm test          # typecheck (tsc -p tsconfig.test.json) THEN vitest
-npm run build     # tsc + esbuild bundle -> dist/
+npm run build     # tsc + mcp-utils-bundle --no-zod-alias -> dist/
 ```
 
 `npm test` typechecks first on purpose: vitest transpiles with esbuild and
@@ -113,8 +113,13 @@ never the only one — everything reachable there is reachable through the tools
   destructive rather than optimistically as neither.
 - The bundled `skills/skill-mcp-demo` is a fixture AND the default corpus when
   no `SKILLS_DIR` is set, so changing it changes what a bare `npx` run serves.
-- `package.json` `files` must keep `skills/` — without it the demo skill does
-  not ship and a bare run has nothing to serve.
+- `package.json` `files` must keep `skills` — without it the demo skill does
+  not ship and a bare run has nothing to serve. The `.mcpb` is the
+  mcp-publish allowlist (no `.mcpbignore`), so the same holds for
+  `manifest.json` `_meta["io.github.chrischall/mcp-publish"].mcpb_include`.
+- The bundle opts out of the fleet's `zod/v4` → CommonJS alias
+  (`--no-zod-alias`): the server boots without it, and the alias would inline
+  a second copy of zod (~1 MB).
 
 ## Related
 
