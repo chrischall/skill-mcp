@@ -16,7 +16,7 @@ Two ways it runs, and they have OPPOSITE defaults (below): standalone at your
 own terminal, or hosted on mcp-host as a registration.
 
 ```bash
-npm test          # typecheck (tsc -p tsconfig.tests.json) THEN vitest
+npm test          # typecheck (tsc -p tsconfig.test.json) THEN vitest
 npm run build     # tsc + esbuild bundle -> dist/
 ```
 
