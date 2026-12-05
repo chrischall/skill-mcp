@@ -19,7 +19,7 @@
  */
 import { dirname, delimiter, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { readEnvVar } from '@chrischall/mcp-utils';
+import { messageOf, readEnvVar } from '@chrischall/mcp-utils';
 import { parseGrant, type Grant } from './grant.js';
 
 /**
@@ -158,7 +158,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): SkillMcpConfig
     // are opposite answers and only one of them is safe to guess.
     config.grant = { entries: [] };
     config.grantFrom = 'MCP_SKILL_RUN';
-    config.grantError = err instanceof Error ? err.message : String(err);
+    config.grantError = messageOf(err);
   }
 
   return config;
