@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.2.4](https://github.com/chrischall/skill-mcp/compare/v1.2.3...v1.2.4) (2026-12-11)
+
+
+### Bug Fixes
+
+* adopt mcp-utils 3.13 shared kit (brief view, mint hints, bridge port) ([#88](https://github.com/chrischall/skill-mcp/issues/88)) ([dd5067c](https://github.com/chrischall/skill-mcp/commit/dd5067c8699dbaf45c344309ebbeaba3ef124859))
+* **deps:** bump @chrischall/mcp-utils ([#79](https://github.com/chrischall/skill-mcp/issues/79)) ([7c1b5b4](https://github.com/chrischall/skill-mcp/commit/7c1b5b4675e0835aebe67b9bc98926866a4cfa2a))
+* **deps:** bump @chrischall/mcp-utils ([#81](https://github.com/chrischall/skill-mcp/issues/81)) ([e6825ea](https://github.com/chrischall/skill-mcp/commit/e6825eab5dd619d66da34442b215531412e8af08))
+* **deps:** bump @chrischall/mcp-utils ([#89](https://github.com/chrischall/skill-mcp/issues/89)) ([937fedb](https://github.com/chrischall/skill-mcp/commit/937fedb04dc5e3b14207590f1662a8f683e28ec8))
+* **deps:** bump cross-spawn ([#85](https://github.com/chrischall/skill-mcp/issues/85)) ([0c489e2](https://github.com/chrischall/skill-mcp/commit/0c489e2a96f200034d4597fb271da24f06258818))
+
 ## [1.2.3](https://github.com/chrischall/skill-mcp/compare/v1.2.2...v1.2.3) (2026-10-29)
 
 
