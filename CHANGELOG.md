@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.2.5](https://github.com/chrischall/skill-mcp/compare/v1.2.4...v1.2.5) (2026-12-23)
+
+
+### Bug Fixes
+
+* **deps:** bump @chrischall/mcp-utils to 3.17.1 ([#92](https://github.com/chrischall/skill-mcp/issues/92)) ([674d171](https://github.com/chrischall/skill-mcp/commit/674d17143325845d490ab708feaa1bb4226bad43))
+* **deps:** bump the MCP SDK to 2.6.0 ([#94](https://github.com/chrischall/skill-mcp/issues/94)) ([33950e6](https://github.com/chrischall/skill-mcp/commit/33950e69657868c2592148ba3df7f012a3ea9579))
+
 ## [1.2.4](https://github.com/chrischall/skill-mcp/compare/v1.2.3...v1.2.4) (2026-12-18)
 
 
